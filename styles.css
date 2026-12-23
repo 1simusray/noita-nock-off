@@ -121,3 +121,80 @@ body:not(.touch) #touch{display:none}
   .bar{height:13px}
   .bar.thin{height:8px}
 }
+
+/* ── PWA install button + gamepad-focused buttons ───────────────────── */
+.install-btn{margin-top:0;margin-bottom:6px;background:rgba(255,184,77,.12);border-color:var(--amber);color:var(--amber);font-weight:700}
+.install-btn:active{transform:translateY(1px)}
+#pause-screen .big-btn.focused,
+#pause-screen .small-btn.focused{outline:3px solid var(--amber);outline-offset:3px;box-shadow:0 0 0 2px rgba(255,184,77,.35),0 4px 0 #7a3f06}
+
+/* ── Square / portrait-ish screens (Anbernic RG Rotate, RG Cube, phones).
+      The scene itself is reframed in resize(); here we compact the HUD into
+      the corners and keep the boss bar clear of both HUD clusters. ───── */
+@media (max-aspect-ratio: 5/4){
+  #hud{padding:calc(env(safe-area-inset-top,0px) + 8px) 10px 8px}
+  .hud-left{min-width:min(230px,46vw);max-width:46vw}
+  .hud-right{max-width:44vw}
+  .bar-row{gap:5px;margin-bottom:3px}
+  .bar{height:14px}
+  .bar.thin{height:7px}
+  .bar-label{width:14px;font-size:12px}
+  .bar-text{font-size:9px}
+  .wand-info{display:none} /* keep the top-left play view clear on square/portrait screens */
+  .amber{font-size:14px}
+  .depth-label{font-size:10px}
+  .hud-buttons{margin-top:4px;gap:4px}
+  .hud-buttons button{font-size:12px;padding:4px 7px}
+  .potion-info{margin-top:4px;font-size:10px;line-height:1.35}
+  #boss-bar{top:calc(env(safe-area-inset-top,0px) + 112px);width:min(500px,78vw)}
+  #boss-name{font-size:13px;margin-bottom:2px}
+  .bar.bossbar{height:11px}
+  #progress-wrap{width:min(300px,42vw);height:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 6px)}
+  #progress-portal{font-size:9px;line-height:12px}
+  #toast{top:15%;font-size:13px;padding:8px 14px}
+  #prompt{font-size:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12%);max-width:86vw;text-align:center;line-height:1.35}
+  body.touch #prompt{bottom:calc(env(safe-area-inset-bottom,0px) + clamp(108px,22vh,158px))}
+
+  .overlay{padding:calc(env(safe-area-inset-top,0px) + 8px) calc(env(safe-area-inset-right,0px) + 8px) calc(env(safe-area-inset-bottom,0px) + 8px) calc(env(safe-area-inset-left,0px) + 8px)}
+  .panel{padding:16px 18px;border-radius:14px;max-width:min(660px,96vw)}
+  .title-panel{max-width:min(690px,96vw)}
+  .shop-panel{padding:12px 14px;max-height:96vh}
+  .shop-panel h2{font-size:18px}
+  .shop-panel h3{font-size:14px}
+  .shop-item{padding:7px 9px}
+  .shop-item .si-title{font-size:13px}
+  .shop-item .si-desc{font-size:11px}
+  .spell-chip{font-size:11px;padding:5px 10px}
+  .inv-stats{font-size:11.5px;line-height:1.5;margin-bottom:8px}
+  .game-logo{font-size:clamp(30px,8.5vw,54px)}
+  .subtitle{font-size:11px;margin-bottom:10px}
+  .lore{font-size:12.5px;line-height:1.45}
+  .big-btn{font-size:17px;padding:12px 28px;margin:8px 4px}
+  .small-btn{font-size:12px;padding:8px 14px}
+  .best-line{font-size:12px}
+  .controls-help{font-size:11px;margin-top:10px;padding-top:8px}
+  .controls-help h4{font-size:11.5px}
+  .controls-help table{font-size:10.5px;margin-top:6px}
+  .controls-help td,.controls-help th{padding:2px 4px}
+  .controls-help .hint{font-size:10.5px;line-height:1.4}
+  .hint{font-size:11px;line-height:1.4}
+  #mage-cards{gap:8px;margin:10px 0}
+  .mage-card{padding:9px 6px 8px;border-radius:12px}
+  .mage-card canvas{width:58px;height:78px}
+  .mage-name{font-size:15px}
+  .mage-title{font-size:9.5px}
+  .mage-blurb,.mage-trait{font-size:10.5px;line-height:1.35}
+  .mage-wand{font-size:9.5px}
+}
+/* Very small square / short screens: lose the title lore first so the
+   Descend button + controls stay in view. */
+@media (max-height:560px) and (max-aspect-ratio: 5/4){
+  .title-panel .lore{display:none}
+  .controls-help table{font-size:9.5px}
+  .controls-help td,.controls-help th{padding:1px 3px}
+  .controls-help .hint{display:none}
+}
+/* Tiny square (e.g. 480×480): keep progress clear of the on-screen pad. */
+@media (max-width:560px) and (max-aspect-ratio: 5/4){
+  #progress-wrap{width:56vw;bottom:calc(env(safe-area-inset-bottom,0px) + clamp(108px,20vh,136px))}
+}

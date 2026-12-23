@@ -28,15 +28,38 @@ function resize() {
   RS = DPR / PIXEL;
   canvas.width = Math.ceil(VW * DPR); canvas.height = Math.ceil(VH * DPR);
   worldCanvas.width = Math.ceil(VW * RS); worldCanvas.height = Math.ceil(VH * RS);
-  // Fit a ~880x500 design view into BOTH dimensions, so portrait and
-  // square (RG Cube etc.) screens always show the full design width
-  // instead of cropping sides or shrinking to a letterbox.
-  zoom = clamp(Math.min(VW / 880, VH / 500), 0.36, 1.15);
+  // Fit the world view into BOTH dimensions so portrait, square (RG Rotate,
+  // RG Cube) and landscape screens never crop sides. Square screens have
+  // spare vertical field, so fit a slightly tighter width (~760 world units)
+  // there to keep the mage, monsters and pickups readable.
+  const aspect = VW / Math.max(1, VH);
+  const designW = aspect <= 1.2 ? 760 : 880;
+  zoom = clamp(Math.min(VW / designW, VH / 500), 0.36, 1.15);
 }
 window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', () => setTimeout(resize, 120));
 window.visualViewport?.addEventListener('resize', resize);
 resize();
+
+// ── PWA: install prompt (Chromium/Android) + service worker registration ────
+let installPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  installPrompt = e;
+  $('btn-install')?.classList.remove('hidden');
+});
+window.addEventListener('appinstalled', () => {
+  installPrompt = null;
+  $('btn-install')?.classList.add('hidden');
+  toast('✦ Dungeon Fall installed — launch it from your home screen or app drawer.');
+});
+on('btn-install', async () => {
+  if (!installPrompt) return;
+  installPrompt.prompt();
+  try { await installPrompt.userChoice; } catch {}
+  installPrompt = null;
+  $('btn-install')?.classList.add('hidden');
+});
 
 // ── Game state ──────────────────────────────────────────────────────────────
 let state = 'title'; // title | play | frank | inventory | pause | dead
@@ -126,6 +149,7 @@ const keys = new Set(), touchActs = new Set();
 const latch = new Set(); // key-press edges latched on keydown, consumed per-frame (fast taps can't slip between polls)
 const mouse = { x:0, y:0, down:false, seen:false };
 let padPrev = {}, prevInp = {};
+let touchUserToggled = false; // remember manual PAD toggles so gamepad auto-hide respects them
 const code = c => keys.has(c);
 
 window.addEventListener('keydown', e => {
@@ -182,7 +206,19 @@ function readPads() {
 }
 function readPad() {
   const pads = readPads();
-  return pads.sort((a, b) => (b.buttons?.length || 0) - (a.buttons?.length || 0))[0] || null;
+  const pad = pads.sort((a, b) => (b.buttons?.length || 0) - (a.buttons?.length || 0))[0] || null;
+  if (pad) notePadActivity(pad);
+  return pad;
+}
+// Handhelds like the RG Rotate have built-in controls AND (sometimes) a
+// touchscreen: hide the virtual touch overlay once the gamepad is actually
+// used, unless the player explicitly toggled it with the PAD button.
+function notePadActivity(pad) {
+  if (touchUserToggled || !document.body.classList.contains('touch')) return;
+  const active = pad.buttons?.some(b => b.pressed) || pad.axes?.some(a => Math.abs(a) > 0.5);
+  if (!active) return;
+  document.body.classList.remove('touch');
+  toast('Gamepad in use — touch controls hidden (PAD toggles)');
 }
 function padBtn(pad, i) {
   if (pad?.buttons?.[i]?.pressed) return true;
@@ -202,12 +238,16 @@ function readInput() {
   const right = code('KeyD') || code('ArrowRight') || touchActs.has('right') || padBtn(pad,15) || ax >  0.25;
   const up    = code('KeyW') || code('ArrowUp')    || touchActs.has('up')    || padBtn(pad,12) || ay < -0.45;
   const down  = code('KeyS') || code('ArrowDown')  || touchActs.has('down')  || padBtn(pad,13) || ay >  0.45;
+  // RG Rotate / handheld mapping: L1=dash, L2=potion, R1=swap, R2=cast.
+  // L1+L2 opens inventory and R1+R2 opens pause on pads without Start/Select
+  // (a real Start/Select/Back still works too).
+  const l1 = padBtn(pad,4), l2 = padBtn(pad,6), r1 = padBtn(pad,5), r2 = padBtn(pad,7);
   return {
     left, right, up, down,
     moveX: (right ? 1 : 0) - (left ? 1 : 0) || ax,
     jumpHeld: code('Space') || code('KeyW') || code('Enter') || code('NumpadEnter') || touchActs.has('jump') || padBtn(pad,0),
     jumpPressed: false, // filled below via edge compare
-    castHeld: mouse.down || code('KeyJ') || code('KeyL') || touchActs.has('cast') || padBtn(pad,7), // RT
+    castHeld: mouse.down || code('KeyJ') || code('KeyL') || touchActs.has('cast') || r2, // RT
     meleePressed: false,
     dashPressed: false,
     swapPressed: false,
@@ -219,12 +259,14 @@ function readInput() {
     _raw: {
       jump: code('Space') || code('KeyW') || code('Enter') || code('NumpadEnter') || touchActs.has('jump') || padBtn(pad,0) || latch.has('Space') || latch.has('KeyW') || latch.has('Enter'),
       melee: code('KeyF') || code('KeyX') || code('KeyZ') || touchActs.has('melee') || padBtn(pad,2) || latch.has('KeyF') || latch.has('KeyX') || latch.has('KeyZ'),
-      dash: code('ShiftLeft') || code('ShiftRight') || code('KeyK') || touchActs.has('dash') || padBtn(pad,1) || padBtn(pad,4) || latch.has('ShiftLeft') || latch.has('ShiftRight') || latch.has('KeyK'),
-      swap: code('KeyQ') || touchActs.has('swap') || padBtn(pad,5) || padBtn(pad,3) || latch.has('KeyQ'),
-      potion: code('KeyR') || touchActs.has('potion') || padBtn(pad,6) || latch.has('KeyR'), // LT
+      dash: code('ShiftLeft') || code('ShiftRight') || code('KeyK') || touchActs.has('dash') || padBtn(pad,1) || l1 || latch.has('ShiftLeft') || latch.has('ShiftRight') || latch.has('KeyK'),
+      swap: code('KeyQ') || touchActs.has('swap') || r1 || padBtn(pad,3) || latch.has('KeyQ'),
+      potion: code('KeyR') || touchActs.has('potion') || l2 || latch.has('KeyR'), // LT
       interact: code('KeyE') || code('Enter') || touchActs.has('use') || padBtn(pad,0) || latch.has('KeyE') || latch.has('Enter'),
       pause: padBtn(pad,9),
+      pauseCombo: r1 && r2,
       inv: padBtn(pad,8) || latch.has('Tab') || latch.has('KeyI'),
+      invCombo: l1 && l2,
     },
   };
 }
@@ -236,13 +278,19 @@ function finalizeInput(inp) {
   inp.swapPressed = r.swap && !prevInp.swap;
   inp.potionPressed = r.potion && !prevInp.potion;
   inp.interactPressed = r.interact && !prevInp.interact;
-  inp.pausePressed = r.pause && !prevInp.pause;
-  inp.invPressed = r.inv && !prevInp.inv;
+  inp.pausePressed = (r.pause && !prevInp.pause) || (r.pauseCombo && !prevInp.pauseCombo);
+  inp.invPressed = (r.inv && !prevInp.inv) || (r.invCombo && !prevInp.invCombo);
   // gamepad A doubles as jump + interact: during play, A near an interactable
   // interacts instead (handled in update via nearInteractable()).
-  prevInp = { jump:r.jump, melee:r.melee, dash:r.dash, swap:r.swap, potion:r.potion, interact:r.interact, pause:r.pause, inv:r.inv };
+  prevInp = { jump:r.jump, melee:r.melee, dash:r.dash, swap:r.swap, potion:r.potion, interact:r.interact,
+              pause:r.pause, pauseCombo:r.pauseCombo, inv:r.inv, invCombo:r.invCombo };
   latch.clear();
   return inp;
+}
+function primePlayInput() {
+  // Swallow buttons still held from a menu/confirm so they don't fire a jump,
+  // dash, cast or re-open the menu on the first frame back in play.
+  if (state === 'play') finalizeInput(readInput());
 }
 
 // Touch buttons (virtual D-pad + triggers-as-buttons)
@@ -256,7 +304,7 @@ document.querySelectorAll('#touch button').forEach(btn => {
   btn.addEventListener('pointerleave', off);
 });
 if (window.matchMedia?.('(pointer: coarse)').matches || 'ontouchstart' in window) document.body.classList.add('touch');
-on('btn-touch', () => { document.body.classList.toggle('touch'); toast(document.body.classList.contains('touch') ? 'Touch controls on' : 'Touch controls off'); });
+on('btn-touch', () => { touchUserToggled = true; document.body.classList.toggle('touch'); toast(document.body.classList.contains('touch') ? 'Touch controls on' : 'Touch controls off'); });
 
 // ── Physics helpers ─────────────────────────────────────────────────────────
 function tryStepUp(e, p) { // lift onto a ≤18px lip (sloped chunk terrain) if the space above is free
@@ -1225,7 +1273,7 @@ function buyShopItem(entry) {
 }
 function openFrank() {
   if (state !== 'play') return;
-  state = 'frank'; frank = { focus: 0, padPrev: {} };
+  state = 'frank'; frank = { focus: 0, padPrev: null };
   keys.clear(); latch.clear();
   $('shop-screen').classList.remove('hidden');
   sfx.swap(); renderFrank();
@@ -1235,6 +1283,7 @@ function closeFrank() {
   $('shop-screen').classList.add('hidden');
   frank = null; state = 'play';
   keys.clear(); latch.clear(); sfx.swap();
+  primePlayInput();
 }
 on('btn-frank-close', closeFrank);
 function frankButtons() { return [...document.querySelectorAll('#shop-screen button')]; }
@@ -1311,13 +1360,18 @@ function renderFrank() {
 function updateFrankPad() { // gamepad: D-pad/stick nav + A buy, B/Back/Start close
   if (!frank) return;
   const pad = readPad(); if (!pad) return;
-  const dn = padBtn(pad, 13) || (pad.axes[1] || 0) > 0.6, up = padBtn(pad, 12) || (pad.axes[1] || 0) < -0.6;
+  const ay = pad.axes?.[1] || 0, ax = pad.axes?.[0] || 0;
+  const dn = padBtn(pad, 13) || ay > 0.6 || padBtn(pad, 15) || ax > 0.6;
+  const up = padBtn(pad, 12) || ay < -0.6 || padBtn(pad, 14) || ax < -0.6;
   const a = padBtn(pad, 0), back = padBtn(pad, 1) || padBtn(pad, 8) || padBtn(pad, 9);
+  const now = { dn, up, a, back };
+  // OpenFrank is triggered by A: eat that held press instead of buying.
+  if (!frank.padPrev) { frank.padPrev = now; return; }
   if (dn && !frank.padPrev.dn) moveFrankFocus(1);
   if (up && !frank.padPrev.up) moveFrankFocus(-1);
   if (a && !frank.padPrev.a) activateFrankFocus();
   if (back && !frank.padPrev.back) closeFrank();
-  frank.padPrev = { dn, up, a, back };
+  frank.padPrev = now;
 }
 
 // ── Inventory: anytime menu, pauses the game ────────────────────────────────
@@ -1338,7 +1392,7 @@ function moveInvFocus(d) {
 function activateInvFocus() { invButtons()[inventory?.focus ?? 0]?.click(); }
 function openInventory() {
   if (state !== 'play') return;
-  state = 'inventory'; inventory = { focus: 0, padPrev: {} };
+  state = 'inventory'; inventory = { focus: 0, padPrev: null };
   keys.clear(); latch.clear();
   $('inventory-screen').classList.remove('hidden');
   sfx.swap(); renderInventory();
@@ -1348,6 +1402,7 @@ function closeInventory() {
   $('inventory-screen').classList.add('hidden');
   inventory = null; state = 'play';
   keys.clear(); latch.clear(); sfx.swap();
+  primePlayInput();
 }
 on('btn-inv-close', closeInventory);
 on('btn-inv', () => { if (state === 'play') openInventory(); else if (state === 'inventory') closeInventory(); });
@@ -1421,16 +1476,20 @@ function renderInventory() {
   sb.onclick = () => useConsumable('shield'); cons.appendChild(sb);
   applyInvFocus();
 }
-function updateInventoryPad() { // gamepad: D-pad/stick nav + A activate, Back/Start close
+function updateInventoryPad() { // gamepad: D-pad/stick nav + A activate, Back/Start/+L1+L2 close
   if (!inventory) return;
   const pad = readPad(); if (!pad) return;
-  const dn = padBtn(pad, 13) || (pad.axes[1] || 0) > 0.6, up = padBtn(pad, 12) || (pad.axes[1] || 0) < -0.6;
-  const a = padBtn(pad, 0), back = padBtn(pad, 8) || padBtn(pad, 9);
-  if (dn && !inventory.padPrev.dn) moveInvFocus(1);
-  if (up && !inventory.padPrev.up) moveInvFocus(-1);
+  const ay = pad.axes?.[1] || 0, ax = pad.axes?.[0] || 0;
+  const next = padBtn(pad, 13) || padBtn(pad, 15) || ay > 0.6 || ax > 0.6;
+  const prev = padBtn(pad, 12) || padBtn(pad, 14) || ay < -0.6 || ax < -0.6;
+  const a = padBtn(pad, 0), back = padBtn(pad, 8) || padBtn(pad, 9) || (padBtn(pad, 4) && padBtn(pad, 6));
+  const now = { next, prev, a, back };
+  if (!inventory.padPrev) { inventory.padPrev = now; return; } // eat held button from opening
+  if (next && !inventory.padPrev.next) moveInvFocus(1);
+  if (prev && !inventory.padPrev.prev) moveInvFocus(-1);
   if (a && !inventory.padPrev.a) activateInvFocus();
   if (back && !inventory.padPrev.back) closeInventory();
-  inventory.padPrev = { dn, up, a, back };
+  inventory.padPrev = now;
 }
 
 // ── Character select: pick your mage at the start of a run ──────────────────
@@ -1472,6 +1531,7 @@ function moveSelectFocus(dx, dy) {
   const cols = window.innerWidth <= 640 ? 2 : 4;
   selectState.focus = clamp(selectState.focus + dx + dy * cols, 0, MAGES.length - 1);
   sfx.swap(); applySelectFocus();
+  $('mage-cards')?.children[selectState.focus]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 function openSelect() {
   if (state !== 'title' && state !== 'dead') return;
@@ -1480,7 +1540,7 @@ function openSelect() {
   $('death-screen').classList.add('hidden');
   $('select-screen').classList.remove('hidden');
   selectState.focus = Math.max(0, MAGES.findIndex(m => m.id === lastMageId));
-  selectState.padPrev = {};
+  selectState.padPrev = null;
   keys.clear(); latch.clear();
   sfx.swap(); renderSelect();
 }
@@ -1494,16 +1554,19 @@ function closeSelect() {
 on('btn-select-back', closeSelect);
 function updateSelectPad() {
   const pad = readPad(); if (!pad) return;
-  const dn = padBtn(pad, 13) || (pad.axes[1] || 0) > 0.6, up = padBtn(pad, 12) || (pad.axes[1] || 0) < -0.6;
-  const lf = padBtn(pad, 14) || (pad.axes[0] || 0) < -0.6, rt = padBtn(pad, 15) || (pad.axes[0] || 0) > 0.6;
+  const ax = pad.axes?.[0] || 0, ay = pad.axes?.[1] || 0;
+  const dn = padBtn(pad, 13) || ay > 0.6, up = padBtn(pad, 12) || ay < -0.6;
+  const lf = padBtn(pad, 14) || ax < -0.6, rt = padBtn(pad, 15) || ax > 0.6;
   const a = padBtn(pad, 0), b = padBtn(pad, 1) || padBtn(pad, 8);
+  const now = { dn, up, lf, rt, a, b };
+  if (!selectState.padPrev) { selectState.padPrev = now; return; } // A opened select; require release
   if (dn && !selectState.padPrev.dn) moveSelectFocus(0, 1);
   if (up && !selectState.padPrev.up) moveSelectFocus(0, -1);
   if (lf && !selectState.padPrev.lf) moveSelectFocus(-1, 0);
   if (rt && !selectState.padPrev.rt) moveSelectFocus(1, 0);
   if (a && !selectState.padPrev.a) startRun(MAGES[selectState.focus].id);
   if (b && !selectState.padPrev.b) closeSelect();
-  selectState.padPrev = { dn, up, lf, rt, a, b };
+  selectState.padPrev = now;
 }
 
 // ── Flow: start / pause / death ─────────────────────────────────────────────
@@ -1519,14 +1582,47 @@ function startRun(mageId = lastMageId) {
   $('pause-screen').classList.add('hidden');
   $('shop-screen').classList.add('hidden');
   $('hud').classList.remove('hidden');
-  toast('Descend! ▼ Reach the portal at the bottom. CAST (RT / mouse) fires your wand.');
+  primePlayInput();
+  toast('Descend! ▼ Reach the portal at the bottom. CAST (R2 / RT / mouse) fires your wand.');
 }
+let pauseMenu = null;
+function pauseButtons() { return [$('btn-resume'), $('btn-quit')].filter(Boolean); }
+function applyPauseFocus() {
+  if (!pauseMenu) return;
+  const btns = pauseButtons();
+  pauseMenu.focus = clamp(pauseMenu.focus, 0, Math.max(0, btns.length - 1));
+  btns.forEach((b, i) => b.classList.toggle('focused', i === pauseMenu.focus));
+}
+function activatePauseFocus() { pauseButtons()[pauseMenu?.focus ?? 0]?.click(); }
 function pauseGame(on) {
-  if (on && state === 'play') { state = 'pause'; $('pause-screen').classList.remove('hidden'); $('pause-stats').textContent = `Depth ${floor.depth} · ☠ ${runStats.kills} · ◈ ${player.amber} amber`; }
-  else if (!on && state === 'pause') { state = 'play'; $('pause-screen').classList.add('hidden'); }
+  if (on && state === 'play') {
+    state = 'pause'; pauseMenu = { focus: 0, padPrev: null };
+    $('pause-screen').classList.remove('hidden');
+    $('pause-stats').textContent = `Depth ${floor.depth} · ☠ ${runStats.kills} · ◈ ${player.amber} amber`;
+    applyPauseFocus();
+  } else if (!on && state === 'pause') {
+    state = 'play'; pauseMenu = null;
+    $('pause-screen').classList.add('hidden');
+    primePlayInput();
+  }
+}
+function updatePausePad() { // gamepad: D-pad/stick select, A confirm, B/Start/Select resume
+  if (!pauseMenu) return;
+  const pad = readPad(); if (!pad) return;
+  const ax = pad.axes?.[0] || 0, ay = pad.axes?.[1] || 0;
+  const next = padBtn(pad, 13) || padBtn(pad, 15) || ay > 0.6 || ax > 0.6;
+  const prev = padBtn(pad, 12) || padBtn(pad, 14) || ay < -0.6 || ax < -0.6;
+  const a = padBtn(pad, 0), b = padBtn(pad, 1) || padBtn(pad, 8) || padBtn(pad, 9);
+  const now = { next, prev, a, b };
+  if (!pauseMenu.padPrev) { pauseMenu.padPrev = now; return; } // Start/combo is still held
+  if (next && !pauseMenu.padPrev.next) { pauseMenu.focus = (pauseMenu.focus + 1) % 2; sfx.swap(); applyPauseFocus(); }
+  if (prev && !pauseMenu.padPrev.prev) { pauseMenu.focus = (pauseMenu.focus + 1) % 2; sfx.swap(); applyPauseFocus(); }
+  if (a && !pauseMenu.padPrev.a) activatePauseFocus();
+  if (b && !pauseMenu.padPrev.b) pauseGame(false);
+  pauseMenu.padPrev = now;
 }
 function die() {
-  state = 'dead'; sfx.die();
+  state = 'dead'; sfx.die(); padPrev.menuA = true; // don't let a held jump button skip the death screen
   burst(player.x+13, player.y+19, 40, '#ff5a6e', 380, .9, 4);
   let best = 0;
   try { best = +(localStorage.getItem('ambernicBest') || 0); if (floor.depth > best) { localStorage.setItem('ambernicBest', floor.depth); best = floor.depth; } } catch {}
@@ -1539,7 +1635,7 @@ on('btn-start', openSelect);
 on('btn-retry', openSelect);
 on('btn-pause', () => state === 'pause' ? pauseGame(false) : pauseGame(true));
 on('btn-resume', () => pauseGame(false));
-on('btn-quit', () => { $('pause-screen').classList.add('hidden'); $('hud').classList.add('hidden'); $('title-screen').classList.remove('hidden'); state = 'title'; player = freshPlayer(); runStats = newRunStats(); loadFloor(1); showBest(); });
+on('btn-quit', () => { $('pause-screen').classList.add('hidden'); $('hud').classList.add('hidden'); $('title-screen').classList.remove('hidden'); state = 'title'; pauseMenu = null; padPrev.menuA = true; player = freshPlayer(); runStats = newRunStats(); loadFloor(1); showBest(); });
 let muted = false;
 function toggleMute() { muted = !muted; setMuted(muted); $('btn-mute').textContent = muted ? '✕' : '♪'; }
 on('btn-mute', toggleMute);
@@ -2282,6 +2378,8 @@ function frame(now) {
     updateFrankPad();
   } else if (state === 'inventory') {
     updateInventoryPad();
+  } else if (state === 'pause') {
+    updatePausePad();
   } else if (state === 'title' || state === 'dead' || state === 'select') {
     if (state === 'select') updateSelectPad();
     updateFx(dt);
@@ -2317,4 +2415,9 @@ window.__ambernic = {
 // Boot: ambient floor behind the title screen
 player = freshPlayer(); runStats = newRunStats(); loadFloor(1);
 showBest();
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(err => console.warn('Service worker registration failed:', err));
+  });
+}
 requestAnimationFrame(frame);

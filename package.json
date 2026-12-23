@@ -1,13 +1,13 @@
 {
   "name": "ambernic-game",
   "version": "0.1.0",
-  "description": "Dungeon Fall \u2014 an arcade Noita-like descent. Fight down procedural floors, loot wands & spells, shop between levels. Browser + Android (Capacitor), keyboard / gamepad (D-pad + triggers) / touch.",
+  "description": "Dungeon Fall \u2014 an arcade Noita-like descent. Fight down procedural floors, loot wands & spells, shop between levels. Installable PWA: browser + Android (Capacitor), keyboard / gamepad (RG Rotate: D-pad + ABXY + L1/L2/R1/R2) / touch.",
   "private": true,
   "type": "module",
   "scripts": {
     "start": "node scripts/serve.mjs",
     "test": "node --test tests/logic.test.mjs",
-    "check": "node --check src/main.js && node --check src/data.js && node --check src/world.js && node --check src/audio.js",
+    "check": "node --check src/main.js && node --check src/data.js && node --check src/world.js && node --check src/audio.js && node --check sw.js",
     "build:web": "node scripts/build-web.mjs"
   },
   "dependencies": {

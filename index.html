@@ -5,9 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#120c1e">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Dungeon Fall">
+<meta name="color-scheme" content="dark">
 <title>Dungeon Fall — Descent of Wands</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <style> /* critical styles inline so first paint works even before CSS loads */
 html,body{margin:0;height:100%;background:#120c1e;overflow:hidden}
 </style>
@@ -71,24 +76,27 @@ html,body{margin:0;height:100%;background:#120c1e;overflow:hidden}
       hoard <b class="amber-txt">amber</b>, and spend it in the shop between floors —
       armour, weapons, potions and spells. Every floor ends with a <b>boss</b> guarding the portal — slay it for its signature wand. Death is permanent. The shaft is not.</p>
     <button id="btn-start" class="big-btn">▶ &nbsp;Descend</button>
+    <button id="btn-install" class="small-btn install-btn hidden">⤓ &nbsp;Install app</button>
     <p id="best-line" class="best-line"></p>
     <div class="controls-help">
       <h4>Controls — gamepad / keyboard / touch</h4>
       <table>
         <tr><th>Action</th><th>Gamepad</th><th>Keyboard</th><th>Touch</th></tr>
-        <tr><td>Move</td><td>Left stick / D-pad</td><td>A D / ← →</td><td>Virtual D-pad</td></tr>
+        <tr><td>Move</td><td>D-pad / left stick</td><td>A D / ← →</td><td>Virtual D-pad</td></tr>
         <tr><td>Jump · <b>fly (hold mid-air)</b></td><td>A — hold</td><td>Space / W — hold</td><td>JUMP — hold</td></tr>
-        <tr><td>Cast wand</td><td><b>RT</b></td><td>Mouse / J</td><td>CAST</td></tr>
+        <tr><td>Cast wand</td><td><b>R2 / RT</b></td><td>Mouse / J</td><td>CAST</td></tr>
         <tr><td>Melee weapon</td><td>X</td><td>F</td><td>ATK</td></tr>
-        <tr><td>Swap wand</td><td>RB or Y</td><td>Q</td><td>SWAP</td></tr>
-        <tr><td>Dash</td><td>B or LB</td><td>Shift / K</td><td>DASH</td></tr>
-        <tr><td>Potion</td><td><b>LT</b></td><td>R</td><td>POT</td></tr>
+        <tr><td>Swap wand (×2)</td><td>R1 / RB or Y</td><td>Q</td><td>SWAP</td></tr>
+        <tr><td>Dash (i-frames)</td><td>B or L1 / LB</td><td>Shift / K</td><td>DASH</td></tr>
+        <tr><td>Potion</td><td><b>L2 / LT</b></td><td>R</td><td>POT</td></tr>
         <tr><td>Interact / descend</td><td>A (context)</td><td>E</td><td>USE</td></tr>
-        <tr><td>Pause</td><td>Start</td><td>Esc / P</td><td>❚❚ button</td></tr>
-        <tr><td><b>Inventory</b> (pauses)</td><td>Back / Select</td><td>Tab / I</td><td>INV button</td></tr>
+        <tr><td><b>Inventory</b> (pauses)</td><td>Select/Back or <b>L1+L2</b></td><td>Tab / I</td><td>INV button</td></tr>
+        <tr><td>Pause</td><td>Start or <b>R1+R2</b></td><td>Esc / P</td><td>❚❚ button</td></tr>
       </table>
-      <p class="hint">Aiming is automatic (nearest monster) so a D-pad alone is enough.
-         Hold the right stick or mouse to aim manually. In the shop: D-pad ↑↓ + A/RT to buy.</p>
+      <p class="hint">RG Rotate / handhelds: fully playable with D-pad + A/B/X/Y + L1/L2/R1/R2 —
+         no sticks or Start/Select required. Aiming is automatic (nearest monster, or facing;
+         D-pad ↑↓ tilts when no target). Menus: D-pad + A confirm, B back. In the shop:
+         D-pad ↑↓ moves, A buys, B backs out.</p>
     </div>
   </div>
 </div>
@@ -102,7 +110,7 @@ html,body{margin:0;height:100%;background:#120c1e;overflow:hidden}
     <div class="shop-actions">
       <button id="btn-frank-close" class="big-btn">Done</button>
     </div>
-    <p class="hint">D-pad ↑↓ + A, arrows + Enter, mouse &amp; touch work · Esc / B closes. Slotting spells lives in your inventory (Tab).</p>
+    <p class="hint">D-pad ↑↓ + A, arrows + Enter, mouse &amp; touch work · Esc / B closes. Slotting spells lives in your inventory (Tab / Select / L1+L2).</p>
   </div>
 </div>
 
@@ -130,7 +138,7 @@ html,body{margin:0;height:100%;background:#120c1e;overflow:hidden}
     <div class="shop-actions">
       <button id="btn-inv-close" class="big-btn">Close</button>
     </div>
-    <p class="hint">Tab / I / gamepad Back toggles · D-pad ↑↓ + A, arrows + Enter, mouse &amp; touch all work · keys 1–2 equip a wand.</p>
+    <p class="hint">Tab / I / Select / L1+L2 toggles · D-pad ↑↓←→ + A, arrows + Enter, mouse &amp; touch all work · keys 1–2 equip a wand.</p>
   </div>
 </div>
 
@@ -141,6 +149,7 @@ html,body{margin:0;height:100%;background:#120c1e;overflow:hidden}
     <p id="pause-stats"></p>
     <button id="btn-resume" class="big-btn">Resume</button>
     <button id="btn-quit" class="small-btn">Abandon run</button>
+    <p class="hint">Gamepad: D-pad to choose · A confirm · B/Start resume</p>
   </div>
 </div>
 

@@ -10,15 +10,29 @@ your best depth is saved.
 
 ## Play
 
-**Browser:** serve the folder and open it:
+**Browser / PWA:** serve the folder and open it:
 
 ```bash
 npm start          # tiny no-cache static server on :8000 (scripts/serve.mjs)
 # → http://localhost:8000
 ```
 
+**Install it as an app (PWA):** visit the game over HTTPS (GitHub Pages,
+Netlify, localhost), then use the browser's **Install app** action or tap the
+**⤓ Install app** button on the title screen. It runs fullscreen, works
+offline via the service worker (`sw.js`), and appears in your home screen /
+app drawer like a native app. Works on Android Chrome (add to home screen /
+install prompt), desktop Chrome/Edge, and iOS Safari (Share → Add to Home
+Screen; apple-touch-icon + standalone meta included).
+
 Works from any static host (itch.io, Netlify, GitHub Pages…). No build step,
-no dependencies at runtime — just HTML/CSS/JS modules.
+no dependencies at runtime — just HTML/CSS/JS modules + service worker.
+
+**Anbernic RG Rotate / square-screen handhelds:** the layout automatically
+reframes to a 1:1 square: tighter world framing, compact corner HUD, boss bar
+kept clear of the HUD, square-friendly menus/shop/inventory, and virtual
+touch controls auto-hide when the built-in gamepad is used. Fully playable
+with **D-pad + A/B/X/Y + L1/L2/R1/R2** — no sticks or Start/Select required.
 
 **Android (Capacitor wrapper around the same web build):**
 
@@ -35,24 +49,29 @@ on-screen touch controls appear automatically (toggle with 🎮 in the HUD).
 
 ## Controls
 
-Fully playable with **D-pad + triggers alone** — aiming is automatic
-(nearest monster, or facing direction), so no right stick / mouse is required.
+Fully playable with **D-pad + A/B/X/Y + L1/L2/R1/R2 alone** — aiming is
+automatic (nearest monster, or facing direction), so no right stick, mouse or
+Start/Select buttons are required. This is the RG Rotate layout.
 
-| Action | Gamepad | Keyboard / mouse | Touch |
+| Action | Gamepad (RG Rotate / standard) | Keyboard / mouse | Touch |
 |---|---|---|---|
-| Move | Left stick / **D-pad** | A D / ← → | Virtual D-pad |
+| Move | D-pad / left stick | A D / ← → | Virtual D-pad |
 | Jump · **fly (hold mid-air)** | A (hold) | Space / W (hold) | JUMP (hold) |
-| **Cast wand** | **RT** | Mouse hold / J | CAST |
+| **Cast wand** | **R2 / RT** | Mouse hold / J | CAST |
 | Melee weapon | X | F | ATK |
-| Swap wand (×2) | RB or Y | Q | SWAP |
-| Dash (i-frames) | B or LB | Shift / K | DASH |
-| **Potion** | **LT** | R | POT |
+| Swap wand (×2) | R1 / RB or Y | Q | SWAP |
+| Dash (i-frames) | B or L1 / LB | Shift / K | DASH |
+| **Potion** | **L2 / LT** | R | POT |
 | Interact / open / descend | A (context) | E | USE |
-| Pause | Start | Esc / P | ⏸ |
-| **Inventory** (pauses) | Back / Select | Tab / I | INV button |
+| Pause | Start or **R1+R2** | Esc / P | ⏸ |
+| **Inventory** (pauses) | Select / Back or **L1+L2** | Tab / I | INV button |
 
-Manual aim (optional): hold the **right stick** or **mouse** while casting.
-Shop: **D-pad ↑↓** (or W/S) + **A / RT** to buy, **B** to descend; mouse/touch too.
+Menus (title, mage select, shop, Frank, inventory, pause, death) all work with
+D-pad + **A confirm / B back**; pause also resumes with B/Start. A held from
+opening a menu is ignored so it can't misfire in gameplay. Optional manual aim:
+hold the **right stick** or **mouse** while casting; otherwise D-pad ↑↓ tilts
+aim when there is no target.
+Shop: **D-pad ↑↓ / ←→** + **A** to buy, **B** backs out; mouse/touch too.
 
 ## How it plays
 
@@ -99,6 +118,8 @@ src/main.js       engine: game loop, input (kbd/mouse/gamepad/touch), physics,
 src/data.js       spells / wands / enemy defs / armour & weapon tiers / scaling
 src/world.js      seeded RNG, procedural floor generation, shop stock
 src/audio.js      WebAudio synth SFX + generative dungeon soundtrack (zero audio assets)
+sw.js             service worker: precached app shell + offline network-first fallback
+manifest.webmanifest + icon-*.png   installable PWA metadata + any/maskable icons
 tests/            node:test unit tests for the pure logic (world/wands/shop)
 ```
 
