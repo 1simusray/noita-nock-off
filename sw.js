@@ -1,7 +1,7 @@
 // Dungeon Fall service worker — makes the game installable + playable offline.
 // Strategy: network-first for same-origin GETs (so online players always get
 // fresh code), falling back to the precached app shell when offline.
-const CACHE = 'dungeon-fall-v1';
+const CACHE = 'dungeon-fall-v2';
 const ASSETS = [
   './',
   './index.html',
@@ -15,6 +15,7 @@ const ASSETS = [
   './src/data.js',
   './src/world.js',
   './src/audio.js',
+  './src/gamepad.js',
 ];
 
 self.addEventListener('install', event => {

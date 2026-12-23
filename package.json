@@ -6,8 +6,8 @@
   "type": "module",
   "scripts": {
     "start": "node scripts/serve.mjs",
-    "test": "node --test tests/logic.test.mjs",
-    "check": "node --check src/main.js && node --check src/data.js && node --check src/world.js && node --check src/audio.js && node --check sw.js",
+    "test": "node --test tests/logic.test.mjs tests/gamepad.test.mjs",
+    "check": "node --check src/main.js && node --check src/gamepad.js && node --check src/data.js && node --check src/world.js && node --check src/audio.js && node --check sw.js",
     "build:web": "node scripts/build-web.mjs"
   },
   "dependencies": {

@@ -73,6 +73,31 @@ hold the **right stick** or **mouse** while casting; otherwise D-pad ↑↓ tilt
 aim when there is no target.
 Shop: **D-pad ↑↓ / ←→** + **A** to buy, **B** backs out; mouse/touch too.
 
+### Android Chrome / RG Rotate gamepad diagnostics
+
+Gamepad discovery is handled by `src/gamepad.js` (`GamepadManager`), modeled on
+Greggman's HTML5 Gamepad Test: it **polls `navigator.getGamepads()` every
+animation frame from startup**, regardless of game state, and also listens for
+`gamepadconnected` / `gamepaddisconnected` events. It keeps fresh Gamepad
+object references each frame (Chrome replaces the object every frame), merges
+every enumerated pad, handles nonzero / sparse controller indices, accepts
+`mapping: ""` nonstandard pads, supports numeric button values, and works for
+controllers with no analog sticks (missing/empty `axes`). A conservative
+legacy axes-4/5 trigger fallback covers nonstandard pads without trigger
+buttons. No framework or WASM layer sits in the game input path — the web build
+is vanilla ES modules (`main.js` + `gamepad.js`); only Capacitor is present as
+the optional native wrapper.
+
+**Temporary diagnostic overlay:** open the title-screen **Gamepad
+diagnostic** button, the in-game **DBG** HUD button, press **F9**, or add
+`?paddiag=1` (or `#paddiag`) to the URL. It shows Gamepad API availability +
+secure-context status, poll count, detected pad slots/indices, exact `id` and
+`mapping`, button count/states/values, axes, and the connection/polling event
+log. If the controller is missing: confirm the Chrome tab is focused, press a
+button, and check whether `navigator.getGamepads` is available and whether the
+log reports `poll-found`. Android back / B navigation during a run is trapped
+as pause/close instead of leaving the page.
+
 ## How it plays
 
 1. **Descend** — a guaranteed-traversable chain of ridges jutting from the

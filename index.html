@@ -36,6 +36,7 @@ html,body{margin:0;height:100%;background:#120c1e;overflow:hidden}
     <div class="hud-buttons">
       <button id="btn-inv" title="Inventory — pauses (Tab / I)">INV</button>
       <button id="btn-touch" title="Toggle touch controls">PAD</button>
+      <button id="btn-paddiag" title="Gamepad diagnostic overlay (F9)">DBG</button>
       <button id="btn-mute" title="Mute (M)">♪</button>
       <button id="btn-pause" title="Pause (Esc)">❚❚</button>
     </div>
@@ -47,6 +48,16 @@ html,body{margin:0;height:100%;background:#120c1e;overflow:hidden}
 
 <div id="toast" class="hidden"></div>
 <div id="prompt" class="hidden"></div>
+
+<!-- Temporary on-screen gamepad diagnostic overlay (F9 / ?paddiag=1) -->
+<div id="paddiag" class="hidden" role="dialog" aria-label="Gamepad diagnostic">
+  <div class="paddiag-head">
+    <strong>🎮 Gamepad diagnostic</strong>
+    <button id="btn-paddiag-close" title="Close (F9)">✕ Close</button>
+  </div>
+  <div id="paddiag-body"></div>
+  <div class="paddiag-foot">Raw Gamepad API view · press buttons to see indices/values · F9 toggles</div>
+</div>
 
 <!-- Touch controls: virtual D-pad + buttons/triggers (shown on touch devices or via 🎮) -->
 <div id="touch">
@@ -77,6 +88,7 @@ html,body{margin:0;height:100%;background:#120c1e;overflow:hidden}
       armour, weapons, potions and spells. Every floor ends with a <b>boss</b> guarding the portal — slay it for its signature wand. Death is permanent. The shaft is not.</p>
     <button id="btn-start" class="big-btn">▶ &nbsp;Descend</button>
     <button id="btn-install" class="small-btn install-btn hidden">⤓ &nbsp;Install app</button>
+    <button id="btn-paddiag-title" class="small-btn diag-btn" title="Show detected controllers, mappings, buttons & axes">🎮 Gamepad diagnostic</button>
     <p id="best-line" class="best-line"></p>
     <div class="controls-help">
       <h4>Controls — gamepad / keyboard / touch</h4>

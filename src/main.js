@@ -6,6 +6,7 @@
 import { SPELLS, ARMOR_TIERS, WEAPON_TIERS, ENEMIES, BOSSES, MAGES, mageById, depthScale, makeWand, makeBossWand, bossDropKind, BOSS_MANA_BONUS, petPrice, petTier, petUpgradePrice, DEEP_OFFENSE, DEEP_MODIFIERS, wandLoadout, spellBaseId, spellDisplayName, spellEntry, spellLevel, spellUpgrades, SPELL_DMG_MUL, describeWand, paletteForDepth } from './data.js';
 import { createFloor, createShopFloor, makeShopStock, mulberry32, surfaceYAt, carveRect } from './world.js';
 import { sfx, unlockAudio, setMuted, setMusicDepth } from './audio.js';
+import { GamepadManager, buttonPressed, buttonValue } from './gamepad.js';
 
 const $ = id => document.getElementById(id);
 function on(id, fn) { const el = $(id); if (el) el.onclick = fn; }
@@ -198,37 +199,76 @@ canvas.addEventListener('contextmenu', e => e.preventDefault());
 window.addEventListener('pointerdown', unlockAudio, { passive:true });
 
 // RG/Android handhelds often enumerate several pads (built-in controls,
-// virtual pads, a spare Bluetooth pad...). Merge them all: buttons of ANY
-// pad count, sticks take the largest deflection of any pad.
-function readPads() {
-  if (!navigator.getGamepads) return [];
-  return [...navigator.getGamepads()].filter(p => p && p.connected);
-}
+// virtual pads, a spare Bluetooth pad...). The central GamepadManager polls
+// navigator.getGamepads() unconditionally every animation frame from startup
+// (like Greggman's gamepad tester) and merges all pads: buttons of ANY pad
+// count, sticks take the largest deflection of any pad. It also tolerates
+// sparse indices, nonstandard mappings and pads with no analog sticks/axes.
+const gamepads = new GamepadManager();
+gamepads.poll(); // immediate initial read; frame() polls every rAF from startup
+window.addEventListener('focus', () => gamepads.poll());
+document.addEventListener('visibilitychange', () => { if (!document.hidden) gamepads.poll(); });
+function readPads() { return gamepads.getPads(); }
 function readPad() {
-  const pads = readPads();
-  const pad = pads.sort((a, b) => (b.buttons?.length || 0) - (a.buttons?.length || 0))[0] || null;
-  if (pad) notePadActivity(pad);
+  const pad = gamepads.primary();
+  if (pad) notePadActivity();
   return pad;
 }
 // Handhelds like the RG Rotate have built-in controls AND (sometimes) a
 // touchscreen: hide the virtual touch overlay once the gamepad is actually
 // used, unless the player explicitly toggled it with the PAD button.
-function notePadActivity(pad) {
+function notePadActivity() {
   if (touchUserToggled || !document.body.classList.contains('touch')) return;
-  const active = pad.buttons?.some(b => b.pressed) || pad.axes?.some(a => Math.abs(a) > 0.5);
-  if (!active) return;
+  if (!gamepads.hasActivity()) return;
   document.body.classList.remove('touch');
   toast('Gamepad in use — touch controls hidden (PAD toggles)');
 }
-function padBtn(pad, i) {
-  if (pad?.buttons?.[i]?.pressed) return true;
-  return readPads().some(p => p !== pad && p.buttons?.[i]?.pressed);
+function padBtn(_pad, i) { return gamepads.anyButton(i); }
+function padAxis(index) { return gamepads.axis(index); }
+
+// ── Temporary on-screen gamepad diagnostic overlay ────────────────────────
+// Toggle with the title/HUD buttons, F9, or open the page with ?paddiag=1.
+const padDiag = { open: false, lastUpdate: 0 };
+function htmlEsc(v) {
+  return String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 }
-function padAxis(index) {
-  let best = 0;
-  for (const p of readPads()) { const v = p.axes[index] || 0; if (Math.abs(v) > Math.abs(best)) best = v; }
-  return best;
+function togglePadDiag(force) {
+  padDiag.open = force === undefined ? !padDiag.open : !!force;
+  $('paddiag')?.classList.toggle('hidden', !padDiag.open);
+  if (padDiag.open) updatePadDiag(true);
 }
+function updatePadDiag(force = false) {
+  if (!padDiag.open) return;
+  const t = performance.now();
+  if (!force && t - padDiag.lastUpdate < 80) return;
+  padDiag.lastUpdate = t;
+  const body = $('paddiag-body'); if (!body) return;
+  const info = gamepads.info();
+  const tnow = performance.now();
+  let html = `<div class="pd-line"><b>navigator.getGamepads:</b> ${info.apiAvailable ? 'available' : 'MISSING'} · secure=${window.isSecureContext ? 'yes' : 'no'} · polls=${info.pollCount}${info.lastError ? ` · <span class="pd-bad">error: ${htmlEsc(info.lastError)}</span>` : ''}</div>`;
+  html += `<div class="pd-line pd-dim">pads detected: ${info.pads.length} (all enumerated pads are merged)</div>`;
+  if (!info.pads.length) html += `<div class="pd-warn">No controller reported yet. Press a button / stick on the controller and watch the event log. On Android Chrome keep the page focused.</div>`;
+  for (const p of info.pads) {
+    html += `<div class="pd-pad">`;
+    html += `<div><b>slot ${p.slot}</b> · index ${p.index} · connected=${p.connected} · mapping=${p.mapping ? htmlEsc(p.mapping) : '"" (nonstandard)'}</div>`;
+    html += `<div class="pd-id">${htmlEsc(p.id || '(no id)')}</div>`;
+    html += `<div class="pd-dim">buttons=${p.buttons.length} · axes=${p.axes.length} · timestamp=${p.timestamp}</div>`;
+    html += `<div class="pd-btns">` + p.buttons.map((b, i) => `<span class="pd-btn${buttonPressed(b) ? ' on' : ''}">${i}:${buttonValue(b).toFixed(2)}</span>`).join('') + `</div>`;
+    html += `<div class="pd-axes">axes: [${p.axes.map((a, i) => `${i}:${(Number(a) || 0).toFixed(2)}`).join(', ')}]</div>`;
+    html += `</div>`;
+  }
+  const evHtml = info.events.length
+    ? info.events.map(ev => `<div>+${Math.max(0, Math.round(tnow - ev.t))}ms <b>${htmlEsc(ev.type)}</b> idx=${ev.index}${ev.mapping ? ` map=${htmlEsc(ev.mapping)}` : ' map=""'} ${htmlEsc(ev.id)}</div>`).join('')
+    : '<div class="pd-dim">(none yet)</div>';
+  html += `<div class="pd-events-title"><b>Connection / polling events</b> (latest first)</div><div class="pd-events">${evHtml}</div>`;
+  body.innerHTML = html;
+}
+on('btn-paddiag', () => togglePadDiag());
+on('btn-paddiag-title', () => togglePadDiag());
+on('btn-paddiag-close', () => togglePadDiag(false));
+window.addEventListener('keydown', e => {
+  if (e.code === 'F9') { e.preventDefault(); togglePadDiag(); }
+});
 
 function readInput() {
   const pad = readPad();
@@ -241,7 +281,7 @@ function readInput() {
   // RG Rotate / handheld mapping: L1=dash, L2=potion, R1=swap, R2=cast.
   // L1+L2 opens inventory and R1+R2 opens pause on pads without Start/Select
   // (a real Start/Select/Back still works too).
-  const l1 = padBtn(pad,4), l2 = padBtn(pad,6), r1 = padBtn(pad,5), r2 = padBtn(pad,7);
+  const l1 = padBtn(pad,4), l2 = gamepads.trigger('L'), r1 = padBtn(pad,5), r2 = gamepads.trigger('R');
   return {
     left, right, up, down,
     moveX: (right ? 1 : 0) - (left ? 1 : 0) || ax,
@@ -1570,12 +1610,29 @@ function updateSelectPad() {
 }
 
 // ── Flow: start / pause / death ─────────────────────────────────────────────
+let backGuardArmed = false;
+function armBackGuard() {
+  // Keep Android Chrome's back navigation from leaving mid-run if a
+  // controller/system button emits Back; trap the first Back as pause/close.
+  if (backGuardArmed) return;
+  try { history.pushState({ ...(history.state || {}), dfBackGuard: true }, '', location.href); backGuardArmed = true; } catch {}
+}
+window.addEventListener('popstate', () => {
+  if (state === 'play' || state === 'inventory' || state === 'frank' || state === 'pause') {
+    try { history.pushState({ ...(history.state || {}), dfBackGuard: true }, '', location.href); } catch {}
+    if (state === 'inventory') closeInventory();
+    else if (state === 'frank') closeFrank();
+    else if (state === 'pause') pauseGame(false);
+    else pauseGame(true);
+  }
+});
 function startRun(mageId = lastMageId) {
   unlockAudio();
   lastMageId = mageId;
   player = freshPlayer(mageId); runStats = newRunStats(); groundLoot = []; pet = null;
   loadFloor(1);
   state = 'play';
+  armBackGuard();
   $('title-screen').classList.add('hidden');
   $('select-screen').classList.add('hidden');
   $('death-screen').classList.add('hidden');
@@ -2349,6 +2406,10 @@ function render() {
 let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
+  // Unconditional Gamepad API poll every animation frame from startup —
+  // independent of game state/events (matches Greggman's gamepad tester).
+  gamepads.poll();
+  updatePadDiag();
   const dt = Math.min(0.033, (now - last) / 1000); last = now;
   if (state !== 'pause') time += dt;
 
@@ -2407,6 +2468,8 @@ window.__ambernic = {
   get groundLoot() { return groundLoot; },
   get barrels() { return barrels; },
   get pet() { return pet; },
+  get gamepads() { return gamepads.info(); },
+  togglePadDiag,
   lavaInfo() { if (!lavaGrid) return null; let mn = 1e9, mx = -1; for (const i of lavaSet) { const r = (i / lavaCols) | 0; mn = Math.min(mn, r); mx = Math.max(mx, r); } return { count: lavaSet.size, minRow: mn, maxRow: mx }; },
   lavaCells() { return lavaGrid ? [...lavaSet].map(i => [i % lavaCols, (i / lavaCols) | 0]) : []; },
   acidCells() { return acidGrid ? [...acidSet].map(i => [i % lavaCols, (i / lavaCols) | 0]) : []; },
@@ -2415,6 +2478,7 @@ window.__ambernic = {
 // Boot: ambient floor behind the title screen
 player = freshPlayer(); runStats = newRunStats(); loadFloor(1);
 showBest();
+if (new URLSearchParams(location.search).has('paddiag') || location.hash === '#paddiag') togglePadDiag(true);
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(err => console.warn('Service worker registration failed:', err));

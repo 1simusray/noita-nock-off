@@ -198,3 +198,28 @@ body:not(.touch) #touch{display:none}
 @media (max-width:560px) and (max-aspect-ratio: 5/4){
   #progress-wrap{width:56vw;bottom:calc(env(safe-area-inset-bottom,0px) + clamp(108px,20vh,136px))}
 }
+
+/* ── Temporary gamepad diagnostic overlay ───────────────────────────── */
+.diag-btn{margin-left:4px;margin-right:4px;background:rgba(139,233,255,.1);border-color:#5ec8ff;color:#bdeeff;font-weight:700}
+#paddiag{position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);right:calc(env(safe-area-inset-right,0px) + 8px);width:min(520px,94vw);max-height:min(78vh,720px);display:flex;flex-direction:column;z-index:120;background:rgba(10,7,20,.96);border:2px solid #5ec8ff;border-radius:12px;box-shadow:0 12px 48px rgba(0,0,0,.8);color:var(--ink);font-size:11.5px;line-height:1.4}
+.paddiag-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid rgba(94,200,255,.35);font-size:13px}
+.paddiag-head button{background:rgba(24,16,38,.9);border:1px solid #5ec8ff;border-radius:8px;color:var(--ink);padding:4px 10px;font-size:11px}
+#paddiag-body{padding:8px 10px;overflow-y:auto;min-height:0;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.paddiag-foot{padding:5px 10px;border-top:1px solid rgba(94,200,255,.25);color:var(--dim);font-size:10px}
+.pd-line{margin-bottom:4px}
+.pd-dim{color:var(--dim);font-size:10.5px}
+.pd-bad{color:#ff8a97;font-weight:700}
+.pd-warn{margin:6px 0;padding:6px 8px;border:1px solid rgba(255,184,77,.5);background:rgba(255,184,77,.1);border-radius:8px;color:#ffe1a8;font-size:11px}
+.pd-pad{margin:7px 0;padding:7px 8px;border:1px solid rgba(107,79,158,.7);border-radius:8px;background:rgba(255,255,255,.03)}
+.pd-id{color:#8be9ff;font-size:10.5px;word-break:break-all;margin:2px 0}
+.pd-btns{display:flex;flex-wrap:wrap;gap:3px;margin-top:5px}
+.pd-btn{padding:1px 4px;border-radius:4px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);font-size:10px;color:var(--dim)}
+.pd-btn.on{background:rgba(255,184,77,.9);border-color:var(--amber);color:#231300;font-weight:800}
+.pd-axes{margin-top:5px;color:#c9a7ff;font-size:10.5px;word-break:break-word}
+.pd-events-title{margin-top:8px;border-top:1px solid rgba(94,200,255,.25);padding-top:6px}
+.pd-events{font-size:10px;color:var(--dim);max-height:120px;overflow-y:auto}
+.pd-events b{color:var(--ink)}
+@media (max-width:560px){
+  #paddiag{top:calc(env(safe-area-inset-top,0px) + 4px);right:4px;width:calc(100vw - 8px);max-height:72vh;font-size:10.5px}
+  .diag-btn{margin-top:2px}
+}
