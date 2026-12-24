@@ -46,7 +46,14 @@ kept clear of the HUD, square-friendly menus/shop/inventory, and virtual
 touch controls auto-hide when the built-in gamepad is used. Fully playable
 with **D-pad + A/B/X/Y + L1/L2/R1/R2** — no sticks or Start/Select required.
 
-**Android (Capacitor wrapper around the same web build):**
+**Android APK release (automatic):** every push to `main` runs
+`.github/workflows/android-release.yml`, builds the APK with Capacitor +
+Gradle, and refreshes the rolling **`latest-apk`** GitHub Release; pushing a
+`v*` tag creates a versioned release. Download the APK from the repo's
+**Releases** page and sideload it on the handheld. The APK is debug-signed, so
+no secrets are required.
+
+**Android local build (Capacitor wrapper around the same web build):**
 
 ```bash
 npm install

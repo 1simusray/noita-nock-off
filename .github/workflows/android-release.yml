@@ -1,0 +1,96 @@
+# Build an installable Android APK with Capacitor + Gradle and publish it as a
+# GitHub Release asset.
+#
+# Triggers:
+#   - push to main        -> refreshes the rolling "latest-apk" release
+#   - push a tag v*       -> creates a versioned release for that tag
+#   - manual run          -> refreshes the rolling "latest-apk" release
+#
+# The APK is debug-signed, so it can be sideloaded on Android / Anbernic
+# handhelds without any keystore secrets. To publish a Play-signed build later,
+# add a signingConfig for release in android/app/build.gradle and feed it from
+# repository secrets; the release step below can stay as-is.
+
+name: Build Android APK & Release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write   # needed to create/update GitHub Releases and tags
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Syntax-check and test
+        run: |
+          npm run check
+          npm test
+
+      - name: Build web assets into dist/
+        run: npm run build:web
+
+      - name: Sync Capacitor Android project
+        run: npx cap sync android
+
+      - name: Build debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+
+      - name: Collect APK
+        run: |
+          mkdir -p release
+          cp android/app/build/outputs/apk/debug/app-debug.apk release/dungeon-fall.apk
+          ls -lh release/dungeon-fall.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dungeon-fall-apk
+          path: release/dungeon-fall.apk
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            TAG="${GITHUB_REF_NAME}"
+            TITLE="Dungeon Fall ${TAG}"
+            NOTES="Android APK for ${TAG} (${GITHUB_SHA}). Debug-signed and ready to sideload on Android / Anbernic handhelds."
+            gh release create "$TAG" release/dungeon-fall.apk \
+              --title "$TITLE" --notes "$NOTES" --latest
+          else
+            TAG="latest-apk"
+            TITLE="Dungeon Fall — latest APK"
+            NOTES="Automatically built from \`main\` at ${GITHUB_SHA} (run #${GITHUB_RUN_NUMBER}). Debug-signed APK, ready to sideload on Android / Anbernic handhelds."
+            gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
+            gh release create "$TAG" release/dungeon-fall.apk \
+              --target "$GITHUB_SHA" --title "$TITLE" --notes "$NOTES" --latest
+          fi
