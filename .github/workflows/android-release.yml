@@ -2,9 +2,8 @@
 # GitHub Release asset.
 #
 # Triggers:
-#   - push to main        -> refreshes the rolling "latest-apk" release
-#   - push a tag v*       -> creates a versioned release for that tag
-#   - manual run          -> refreshes the rolling "latest-apk" release
+#   - every push          -> refreshes the rolling "snapshot" release
+#   - manual run          -> refreshes the rolling "snapshot" release
 #
 # The APK is debug-signed, so it can be sideloaded on Android / Anbernic
 # handhelds without any keystore secrets. To publish a Play-signed build later,
@@ -15,8 +14,6 @@ name: Build Android APK & Release
 
 on:
   push:
-    branches: [main]
-    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -76,21 +73,13 @@ jobs:
           name: dungeon-fall-apk
           path: release/dungeon-fall.apk
 
-      - name: Publish GitHub Release
+      - name: Publish snapshot GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
-            TAG="${GITHUB_REF_NAME}"
-            TITLE="Dungeon Fall ${TAG}"
-            NOTES="Android APK for ${TAG} (${GITHUB_SHA}). Debug-signed and ready to sideload on Android / Anbernic handhelds."
-            gh release create "$TAG" release/dungeon-fall.apk \
-              --title "$TITLE" --notes "$NOTES" --latest
-          else
-            TAG="latest-apk"
-            TITLE="Dungeon Fall — latest APK"
-            NOTES="Automatically built from \`main\` at ${GITHUB_SHA} (run #${GITHUB_RUN_NUMBER}). Debug-signed APK, ready to sideload on Android / Anbernic handhelds."
-            gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
-            gh release create "$TAG" release/dungeon-fall.apk \
-              --target "$GITHUB_SHA" --title "$TITLE" --notes "$NOTES" --latest
-          fi
+          TAG="snapshot"
+          TITLE="Dungeon Fall — snapshot"
+          NOTES="Snapshot build of \`${GITHUB_REF_NAME}\` at ${GITHUB_SHA} (run #${GITHUB_RUN_NUMBER}). Debug-signed APK, ready to sideload on Android / Anbernic handhelds."
+          gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$TAG" release/dungeon-fall.apk \
+            --target "$GITHUB_SHA" --title "$TITLE" --notes "$NOTES" --latest
