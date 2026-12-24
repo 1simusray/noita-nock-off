@@ -17,6 +17,18 @@ npm start          # tiny no-cache static server on :8000 (scripts/serve.mjs)
 # → http://localhost:8000
 ```
 
+**Download / play over Wi-Fi (Anbernic, phone, tablet):** `npm start` listens on
+all network interfaces and prints your machine's LAN URL, e.g.
+`http://192.168.1.237:8000`. Open that URL in the handheld's browser to play
+directly, or download the whole game as one file from the title screen
+(**⤓ Download game (.zip)**) or directly at
+`http://<your-ip>:8000/dungeon-fall.zip` (`/download` works too). Unzip on the
+device or another machine to get a ready-to-serve copy. `npm run build:web`
+also writes `dist/dungeon-fall.zip` so the same download button works on the
+hosted/GitHub Pages build. (PWA *installation* still requires HTTPS or
+localhost, which the live site provides; over plain LAN HTTP use the zip or
+play in the browser.)
+
 **Install it as an app (PWA):** visit the game over HTTPS (GitHub Pages,
 Netlify, localhost), then use the browser's **Install app** action or tap the
 **⤓ Install app** button on the title screen. It runs fullscreen, works

@@ -125,6 +125,7 @@ body:not(.touch) #touch{display:none}
 /* ── PWA install button + gamepad-focused buttons ───────────────────── */
 .install-btn{margin-top:0;margin-bottom:6px;background:rgba(255,184,77,.12);border-color:var(--amber);color:var(--amber);font-weight:700}
 .install-btn:active{transform:translateY(1px)}
+.download-btn{display:inline-block;text-decoration:none;cursor:pointer}
 #pause-screen .big-btn.focused,
 #pause-screen .small-btn.focused{outline:3px solid var(--amber);outline-offset:3px;box-shadow:0 0 0 2px rgba(255,184,77,.35),0 4px 0 #7a3f06}
 
